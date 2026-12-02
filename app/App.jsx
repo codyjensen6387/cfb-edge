@@ -6,27 +6,34 @@ import Hoops from './Hoops';
 import Soccer from './Soccer';
 import Nations from './Nations';
 import Lines from './Lines';
+import { useData } from '@/lib/useData';
+import { Loading, NoData, LoadError } from './States';
 
 const SPORT_KEY = 'edge.sport';
+const TABS = [
+  { key: 'cfb', label: 'Football' },
+  { key: 'cbb', label: 'Basketball' },
+  { key: 'ucl', label: 'UCL' },
+  { key: 'epl', label: 'EPL' },
+  { key: 'nations', label: 'Nations League' },
+  { key: 'lines', label: 'Line Movement' },
+];
 
-function NoData({ name }) {
-  return (
-    <main className="wrap">
-      <h1 className="title">{{ football: 'College Football', basketball: 'College Basketball', soccer: 'Champions League' }[name]}</h1>
-      <p className="notice">
-        No {name} data yet. On GitHub, open the Actions tab, choose Update data, and tap Run workflow.
-        The site rebuilds with data a couple of minutes after it finishes.
-      </p>
-    </main>
-  );
+// Shows a tab once its data file has loaded.
+function DataGate({ file, label, children }) {
+  const { data, status } = useData(file);
+  if (status === 'loading') return <Loading label={label} />;
+  if (status === 'error') return <LoadError label={label} />;
+  if (!data) return <NoData label={label} />;
+  return children(data);
 }
 
-export default function App({ football, basketball, soccer, nations }) {
+export default function App() {
   const [sport, setSport] = useState('cfb');
   useEffect(() => {
     try {
       const saved = localStorage.getItem(SPORT_KEY);
-      if (['cfb', 'cbb', 'ucl', 'nations', 'lines'].includes(saved)) setSport(saved);
+      if (TABS.some((t) => t.key === saved)) setSport(saved);
     } catch { /* default to football */ }
   }, []);
   const choose = (s) => {
@@ -41,18 +48,23 @@ export default function App({ football, basketball, soccer, nations }) {
       <nav className="sportbar" aria-label="Sport">
         <p className="brand">Cody’s Sports Trends</p>
         <div className="sportwrap viewtabs" role="tablist">
-          <button type="button" role="tab" aria-selected={sport === 'cfb'} className={sport === 'cfb' ? 'on' : ''} onClick={() => choose('cfb')}>Football</button>
-          <button type="button" role="tab" aria-selected={sport === 'cbb'} className={sport === 'cbb' ? 'on' : ''} onClick={() => choose('cbb')}>Basketball</button>
-          <button type="button" role="tab" aria-selected={sport === 'ucl'} className={sport === 'ucl' ? 'on' : ''} onClick={() => choose('ucl')}>UCL</button>
-          <button type="button" role="tab" aria-selected={sport === 'nations'} className={sport === 'nations' ? 'on' : ''} onClick={() => choose('nations')}>Nations League</button>
-          <button type="button" role="tab" aria-selected={sport === 'lines'} className={sport === 'lines' ? 'on' : ''} onClick={() => choose('lines')}>Line Movement</button>
+          {TABS.map((t) => (
+            <button key={t.key} type="button" role="tab" aria-selected={sport === t.key} className={sport === t.key ? 'on' : ''} onClick={() => choose(t.key)}>
+              {t.label}
+            </button>
+          ))}
         </div>
       </nav>
-      {sport === 'cfb' ? (football ? <Board data={football} /> : <NoData name="football" />) : null}
-      {sport === 'cbb' ? (basketball ? <Hoops data={basketball} /> : <NoData name="basketball" />) : null}
-      {sport === 'ucl' ? (soccer ? <Soccer data={soccer} title="Champions League" /> : <NoData name="soccer" />) : null}
-      {sport === 'nations' ? <Nations data={nations} /> : null}
-      {sport === 'lines' ? <Lines football={football} /> : null}
+      {sport === 'cfb' ? <DataGate file="season" label="College Football">{(d) => <Board data={d} />}</DataGate> : null}
+      {sport === 'cbb' ? <DataGate file="cbb" label="College Basketball">{(d) => <Hoops data={d} />}</DataGate> : null}
+      {sport === 'ucl' ? <DataGate file="ucl" label="Champions League">{(d) => <Soccer data={d} title="Champions League" />}</DataGate> : null}
+      {sport === 'epl' ? (
+        <DataGate file="epl" label="Premier League">
+          {(d) => <Soccer data={d} title="Premier League" slotMode="epl" storageKey="epledge" />}
+        </DataGate>
+      ) : null}
+      {sport === 'nations' ? <Nations /> : null}
+      {sport === 'lines' ? <Lines /> : null}
     </>
   );
 }

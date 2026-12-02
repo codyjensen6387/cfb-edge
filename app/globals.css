@@ -321,3 +321,8 @@ button.team:hover .name { text-decoration: underline; text-decoration-thickness:
 .card.y { background: #f2c94c; }
 .card.r { background: #e5484d; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.loading { padding: 32px 0; font-size: 1rem; }
+.hist-note { font-size: 0.78rem; }
+.hist-more { font-size: 0.85rem; }
+.confactions { flex-wrap: wrap; }
+.confactions button { white-space: nowrap; }

@@ -1,9 +1,11 @@
 {
   "name": "cfb-edge",
   "private": true,
-  "version": "0.6.0",
+  "version": "0.7.0",
   "scripts": {
+    "predev": "node scripts/copy-data.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/copy-data.mjs",
     "build": "next build",
     "start": "next start",
     "data": "node scripts/fetch-data.mjs && node scripts/fetch-cbb.mjs && node scripts/fetch-soccer.mjs",

@@ -580,7 +580,7 @@ export function IncludeStarted({ checked, onChange }) {
 // Marks a props-page game that has started, so its players show "Final" or "Started" instead of a time.
 export const tagStarted = (g, started) => (started ? { ...g, startedTag: g.completed ? 'Final' : 'Started' } : g);
 
-export function MultiSelect({ label, options, hidden, setHidden }) {
+export function MultiSelect({ label, options, hidden, setHidden, presets = [] }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   useEffect(() => {
@@ -611,6 +611,9 @@ export function MultiSelect({ label, options, hidden, setHidden }) {
           <div className="confactions">
             <button type="button" onClick={() => setHidden(new Set([...hidden].filter((k) => !options.some((o) => o.key === k))))}>Select all</button>
             <button type="button" onClick={() => setHidden(new Set([...hidden, ...options.map((o) => o.key)]))}>Clear all</button>
+            {presets.map((p) => (
+              <button key={p.label} type="button" onClick={() => setHidden(new Set(p.hidden))}>{p.label}</button>
+            ))}
           </div>
           {options.map((o) => (
             <label key={o.key} className="confitem">

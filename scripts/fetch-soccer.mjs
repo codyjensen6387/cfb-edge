@@ -1,5 +1,5 @@
-// Pulls soccer competitions from ESPN's public feed (no key): the Champions League, the UEFA
-// and CONCACAF Nations Leagues, and AFCON with its qualifiers. Each competition keeps a running
+// Pulls soccer competitions from ESPN's public feed (no key): the Champions League, the Premier
+// League, the UEFA and CONCACAF Nations Leagues, and AFCON with its qualifiers. Each competition keeps a running
 // state file: the schedule day by day (settled days are skipped on later runs), plus one match
 // report (player stats and cards) per finished match it hasn't saved yet.
 //
@@ -23,6 +23,7 @@ const STATE_VERSION = 3; // 3 = cards in player stats, several leagues per compe
 // AFCON starts in February so the qualifiers are included without last edition's tournament.
 const COMPETITIONS = [
   { key: 'ucl', name: 'Champions League', leagues: ['uefa.champions'], startMonth: 7, startDay: 15 },
+  { key: 'epl', name: 'Premier League', leagues: ['eng.1'], startMonth: 7, startDay: 1 },
   { key: 'unl', name: 'UEFA Nations League', leagues: ['uefa.nations'], startMonth: 7, startDay: 15 },
   { key: 'cnl', name: 'CONCACAF Nations League', leagues: ['concacaf.nations.league'], startMonth: 7, startDay: 15 },
   { key: 'afcon', name: 'Africa Cup of Nations', leagues: ['caf.nations', 'caf.nations_qual'], startMonth: 1, startDay: 1 },

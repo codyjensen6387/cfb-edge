@@ -29,6 +29,12 @@ const SLOT_SETS = {
     { key: 'early', label: 'Early kickoff (about 11:45 am)' },
     { key: 'late', label: 'Late kickoff (about 2 pm)' },
   ],
+  epl: [
+    { key: 'early', label: 'Early (before 8:30 am)' },
+    { key: 'morning', label: 'Morning (8:30–11 am)' },
+    { key: 'midday', label: 'Midday (11 am–1 pm)' },
+    { key: 'afternoon', label: 'Afternoon (1 pm or later)' },
+  ],
   day: [
     { key: 'morning', label: 'Morning (before noon)' },
     { key: 'afternoon', label: 'Afternoon (noon–5 pm)' },
@@ -37,10 +43,11 @@ const SLOT_SETS = {
 };
 const minuteFmt = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });
 function slotOf(g, mode) {
-  if (!g.start) return mode === 'ucl' ? 'late' : 'evening';
+  if (!g.start) return mode === 'ucl' ? 'late' : mode === 'epl' ? 'afternoon' : 'evening';
   const parts = Object.fromEntries(minuteFmt.formatToParts(new Date(g.start)).map((p) => [p.type, p.value]));
   const mins = Number(parts.hour) * 60 + Number(parts.minute);
   if (mode === 'ucl') return mins < 13 * 60 + 30 ? 'early' : 'late';
+  if (mode === 'epl') return mins < 8 * 60 + 30 ? 'early' : mins < 11 * 60 ? 'morning' : mins < 13 * 60 ? 'midday' : 'afternoon';
   return mins < 12 * 60 ? 'morning' : mins < 17 * 60 ? 'afternoon' : 'evening';
 }
 
@@ -55,13 +62,17 @@ function resultFor(team, g) {
   return { isHome, opp: isHome ? g.away : g.home, gf, ga, r: gf > ga ? 'W' : gf < ga ? 'L' : 'D' };
 }
 
+const RESULTS_ON_CARD = 8;
+
 function SeasonResults({ team, games, exclude, onOpen }) {
-  const list = games
+  const all = games
     .filter((g) => g.completed && g.homeScore !== null && g.id !== exclude && (g.home === team || g.away === team))
     .sort((a, b) => String(b.start).localeCompare(String(a.start)));
-  if (!list.length) return <p className="muted hist-empty">No results yet</p>;
+  if (!all.length) return <p className="muted hist-empty">No results yet</p>;
+  const list = all.slice(0, RESULTS_ON_CARD);
   return (
     <ul className="hist">
+      {all.length > list.length ? <li className="hist-note muted">Last {list.length} of {all.length}</li> : null}
       {list.map((g) => {
         const r = resultFor(team, g);
         return (
@@ -75,6 +86,9 @@ function SeasonResults({ team, games, exclude, onOpen }) {
           </li>
         );
       })}
+      {all.length > list.length ? (
+        <li><button type="button" className="linkish hist-more" onClick={() => onOpen(team)}>All {all.length} results</button></li>
+      ) : null}
     </ul>
   );
 }

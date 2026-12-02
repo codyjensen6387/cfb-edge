@@ -1,5 +1,6 @@
 // Pure functions for college basketball: CollegeBasketballData rows in, the site's cbb.json out.
-// Only teams in the six power conferences get records, rankings and player props.
+// Every Division I team gets records, ATS, O/U and rankings; only the six power conferences
+// get player props (books only post props for those games).
 
 import { pick, consensusLine } from './build.mjs';
 
@@ -50,8 +51,8 @@ export function normalizeCbbGame(g) {
     completed: status === 'final' || (!status && homePoints !== null && awayPoints !== null && oldEnough),
     home: pick(g, 'homeTeam', 'home_team'),
     away: pick(g, 'awayTeam', 'away_team'),
-    homeConf: powerConf(pick(g, 'homeConference', 'home_conference')),
-    awayConf: powerConf(pick(g, 'awayConference', 'away_conference')),
+    homeConfName: pick(g, 'homeConference', 'home_conference') || null,
+    awayConfName: pick(g, 'awayConference', 'away_conference') || null,
     homePoints,
     awayPoints,
   };
@@ -91,16 +92,19 @@ export function trimPlayerBox(row) {
 }
 
 export function buildCbb(state) {
-  const powerTeams = { ...state.teams };
+  const d1 = { ...state.teams };
   // Fall back to the conferences on game rows if the team list missed anyone.
-  for (const g of Object.values(state.games)) {
-    if (g.homeConf && !powerTeams[g.home]) powerTeams[g.home] = { conference: g.homeConf, logo: null };
-    if (g.awayConf && !powerTeams[g.away]) powerTeams[g.away] = { conference: g.awayConf, logo: null };
-  }
-  const isPower = (name) => Boolean(powerTeams[name]);
+  const addFromGame = (name, conf) => {
+    if (!conf || d1[name]) return;
+    const power = powerConf(conf);
+    d1[name] = { conference: power || String(conf), power: Boolean(power), logo: null };
+  };
+  for (const g of Object.values(state.games)) { addFromGame(g.home, g.homeConfName); addFromGame(g.away, g.awayConfName); }
+  const isD1 = (name) => Boolean(d1[name]);
+  const isPower = (name) => Boolean(d1[name]?.power);
 
   const games = Object.values(state.games)
-    .filter((g) => (isPower(g.home) || isPower(g.away)) && g.status !== 'cancelled')
+    .filter((g) => (isD1(g.home) || isD1(g.away)) && g.status !== 'cancelled')
     .map((g) => {
       const line = state.lines[g.id] || {};
       return {
@@ -117,9 +121,9 @@ export function buildCbb(state) {
 
   // Team records, ATS, O/U and per-game stats.
   const T = {};
-  for (const [name, info] of Object.entries(powerTeams)) {
+  for (const [name, info] of Object.entries(d1)) {
     T[name] = {
-      name, conference: info.conference, logo: info.logo,
+      name, conference: info.conference, power: Boolean(info.power), logo: info.logo,
       su: { w: 0, l: 0 }, ats: { w: 0, l: 0, p: 0 }, ou: { o: 0, u: 0, p: 0 },
       pts: { for: 0, against: 0, games: 0 },
       box: { fgm: 0, fga: 0, tpm: 0, tpa: 0, reb: 0, ofgm: 0, ofga: 0, otpm: 0, otpa: 0, oreb: 0, games: 0 },
@@ -185,7 +189,7 @@ export function buildCbb(state) {
   const teams = {};
   for (const t of list) {
     const avg = Object.fromEntries(Object.entries(t.avg).map(([k, v]) => [k, round1(v)]));
-    teams[t.name] = { name: t.name, conference: t.conference, logo: t.logo, su: t.su, ats: t.ats, ou: t.ou, avg, ranks: t.ranks };
+    teams[t.name] = { name: t.name, conference: t.conference, power: t.power, logo: t.logo, su: t.su, ats: t.ats, ou: t.ou, avg, ranks: t.ranks };
   }
 
   // Player game logs: [yyyymmdd, opponentIsPower, minutes, points, rebounds, assists, threesMade].
@@ -195,7 +199,7 @@ export function buildCbb(state) {
     if (!g || !g.completed) continue;
     const date = Number(g.date.replace(/-/g, ''));
     for (const [team, players] of Object.entries(sides)) {
-      if (!T[team]) continue;
+      if (!T[team]?.power) continue;
       const opp = team === g.home ? g.away : g.home;
       const roster = (byTeam[team] ||= {});
       for (const [id, name, min, pts, reb, ast, tpm] of players) {

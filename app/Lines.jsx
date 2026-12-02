@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { TZ } from './Board';
 import { parseSplash, matchGame, compare } from '@/lib/splash';
+import { useData } from '@/lib/useData';
 
 const STORE_KEY = 'cst.splash';
 const fmtTime = (iso) => (iso ? new Date(iso).toLocaleString('en-US', { timeZone: TZ, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
@@ -64,7 +65,8 @@ function MoveRow({ g, c }) {
   );
 }
 
-export default function Lines({ football }) {
+export default function Lines() {
+  const { data: football } = useData('season');
   const [saved, save] = useSaved();
   const [draft, setDraft] = useState('');
   const [editing, setEditing] = useState(false);

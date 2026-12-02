@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import Soccer from './Soccer';
+import { Loading, LoadError } from './States';
+import { useData } from '@/lib/useData';
 
 // The national-team competitions, each with its own data file and kickoff windows.
 const COMPS = [
@@ -11,7 +13,7 @@ const COMPS = [
 ];
 const PICK_KEY = 'cst.nationsComp';
 
-export default function Nations({ data }) {
+export default function Nations() {
   const [comp, setComp] = useState('unl');
   useEffect(() => {
     try { const saved = localStorage.getItem(PICK_KEY); if (COMPS.some((c) => c.key === saved)) setComp(saved); } catch { /* default */ }
@@ -22,7 +24,7 @@ export default function Nations({ data }) {
     if (window.location.hash) window.location.hash = '';
   };
   const current = COMPS.find((c) => c.key === comp);
-  const d = data[comp];
+  const { data: d, status } = useData(comp);
   const title = comp === 'afcon' ? 'Africa Cup of Nations and qualifiers' : current.label;
 
   return (
@@ -36,7 +38,11 @@ export default function Nations({ data }) {
           ))}
         </div>
       </div>
-      {d ? (
+      {status === 'loading' ? (
+        <Loading label={current.label} />
+      ) : status === 'error' ? (
+        <LoadError label={current.label} />
+      ) : d ? (
         <Soccer key={comp} data={d} title={title} slotMode="day" storageKey={`nations.${comp}`} />
       ) : (
         <main className="wrap">

@@ -8,7 +8,7 @@ import {
 } from './Board';
 import { hoopsProps } from '@/lib/hoops-props';
 
-const CONFS = ['ACC', 'Big 12', 'Big East', 'Big Ten', 'SEC', 'Pac-12'];
+const POWER_CONFS = ['ACC', 'Big 12', 'Big East', 'Big Ten', 'SEC', 'Pac-12'];
 
 // ---------- Dates and tip-off windows (Central time) ----------
 
@@ -150,11 +150,11 @@ function GameCard({ g, teams, players, th, minGames, rankedCount, onOpen }) {
         <StatRow label="Rebounds" away={r(A, 'orpg')} home={r(H, 'orpg')} />
       </div>
 
-      {A || H ? (
+      {A?.power || H?.power ? (
         <details className="props">
           <summary>Player props</summary>
-          {A ? <HoopsTeamProps name={g.away} players={players[g.away]} th={th} /> : null}
-          {H ? <HoopsTeamProps name={g.home} players={players[g.home]} th={th} /> : null}
+          {A?.power ? <HoopsTeamProps name={g.away} players={players[g.away]} th={th} /> : null}
+          {H?.power ? <HoopsTeamProps name={g.home} players={players[g.home]} th={th} /> : null}
         </details>
       ) : null}
     </article>
@@ -170,7 +170,7 @@ function TeamView({ name, teams, games, players, th, rankedCount, onOpen, onClos
     return (
       <section className="teamview">
         <button type="button" className="back" onClick={onClose}>All games</button>
-        <p className="notice">No power-conference team named {name}.</p>
+        <p className="notice">No Division I team named {name}.</p>
       </section>
     );
   }
@@ -231,8 +231,12 @@ function TeamView({ name, teams, games, players, th, rankedCount, onOpen, onClos
         </table>
       </div>
 
-      <h3 className="section-h">Player props</h3>
-      <HoopsTeamProps players={players[name]} th={th} />
+      {t.power ? (
+        <>
+          <h3 className="section-h">Player props</h3>
+          <HoopsTeamProps players={players[name]} th={th} />
+        </>
+      ) : null}
     </section>
   );
 }
@@ -244,7 +248,7 @@ function TopProps({ games, teams, players, th, onOpen, startedCount }) {
     const out = { pts: [], reb: [], ast: [], tpm: [] };
     for (const g of games) {
       for (const [team, opp, isHome] of [[g.away, g.home, false], [g.home, g.away, true]]) {
-        if (!teams[team]) continue; // props only for power-conference teams
+        if (!teams[team]?.power) continue; // props only for power-conference teams
         const who = { team, opp, at: g.neutral || isHome ? 'vs' : '@', when: g.startedTag || tipoff(g, false), started: Boolean(g.startedTag) };
         for (const p of hoopsProps(players[team])) {
           for (const k of Object.keys(out)) out[k].push({ ...who, name: p.name, n: p.n, avg: p[k].avg, rungs: p[k].rungs });
@@ -338,6 +342,12 @@ export default function Hoops({ data }) {
   const closeTeam = () => { window.location.hash = ''; };
 
   const th = threshold / 100;
+  const confOptions = useMemo(() => {
+    const present = [...new Set(Object.values(teams).map((t) => t.conference).filter(Boolean))];
+    const power = POWER_CONFS.filter((c) => present.includes(c));
+    const rest = present.filter((c) => !POWER_CONFS.includes(c)).sort((a, b) => a.localeCompare(b));
+    return [...power, ...rest].map((c) => ({ key: c, label: c }));
+  }, [teams]);
   const rankedCount = useMemo(() => Object.values(teams).filter((t) => t.ranks.ppg).length, [teams]);
   const q = query.trim().toLowerCase();
   const teamMatches = useMemo(() => (q ? Object.keys(teams).filter((n) => n.toLowerCase().includes(q)).sort().slice(0, 8) : []), [q, teams]);
@@ -372,7 +382,7 @@ export default function Hoops({ data }) {
     <main className="wrap">
       <header className="top">
         <h1 className="title">College Basketball</h1>
-        <p className="sub">{season - 1}–{String(season).slice(2)} power-conference season. Records are season totals against the closing line. Updated {updated} CT.</p>
+        <p className="sub">{season - 1}–{String(season).slice(2)} Division I season. Records are season totals against the closing line. Player props cover the power conferences. Updated {updated} CT.</p>
       </header>
 
       <section className="controls" aria-label="Filters">
@@ -396,7 +406,10 @@ export default function Hoops({ data }) {
                 </select>
               </label>
             ) : null}
-            <MultiSelect label="Conferences" options={CONFS.map((c) => ({ key: c, label: c }))} hidden={hiddenConfs} setHidden={setHiddenConfs} />
+            <MultiSelect
+              label="Conferences" options={confOptions} hidden={hiddenConfs} setHidden={setHiddenConfs}
+              presets={[{ label: 'Power 6 only', hidden: confOptions.filter((o) => !POWER_CONFS.includes(o.key)).map((o) => o.key) }]}
+            />
             {view === 'props' ? <MultiSelect label="Tip-off" options={slotOptions} hidden={hiddenSlots} setHidden={setHiddenSlots} /> : null}
             {view === 'props' && propStartedCount ? <IncludeStarted checked={includeStarted} onChange={setIncludeStarted} /> : null}
           </>
@@ -438,7 +451,7 @@ export default function Hoops({ data }) {
           {dayIsDone ? <p className="muted weeknote">All games on {dateLabel(date)} are final. Records and stats shown are current season totals.</p> : null}
 
           {dates.length === 0 ? (
-            <p className="notice">No power-conference games posted yet.</p>
+            <p className="notice">No games posted yet.</p>
           ) : view === 'props' ? (
             <TopProps games={propGames} teams={teams} players={players} th={th} onOpen={openTeam} startedCount={propStartedCount} />
           ) : dayGames.length === 0 ? (
@@ -453,8 +466,8 @@ export default function Hoops({ data }) {
       )}
 
       <footer className="foot">
-        Data from CollegeBasketballData.com. Rankings are among power-conference teams, per game. Pushes are left out of percentages.
-        Player props cover each power team’s top 5 players by minutes.
+        Data from CollegeBasketballData.com. Rankings are among all Division I teams, per game. Pushes are left out of percentages.
+        Player props cover each power-conference team’s top 5 players by minutes.
       </footer>
     </main>
   );

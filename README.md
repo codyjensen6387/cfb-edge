@@ -10,17 +10,18 @@ Tap a team name to see its full schedule against the line.
 
 ## Basketball
 
-- Power-conference teams only (ACC, Big 12, Big East, Big Ten, SEC, Pac-12). Their games against
-  other schools are shown, with records and props for the power team only.
+- Every Division I team gets records, ATS, O/U and per-game rankings (among all D1 teams).
+  Player props cover the power conferences only (ACC, Big 12, Big East, Big Ten, SEC, Pac-12),
+  since books only post props for those games. The conference menu has a Power 6 only preset.
 - Pick a day instead of a week. Top props for the day covers each power team's top 5 players by
   minutes: points (book-style steps 5, 8, 10, 12, 15, 18, 20, 22, 25...), rebounds (every number
   from 4), assists and 3-pointers made (every number from 1).
 - Data comes from CollegeBasketballData.com with the same CFBD_API_KEY.
   `npm run data:basketball` pulls just basketball; `npm run data` pulls both.
 
-## Soccer: UCL and Nations League tabs
+## Soccer: UCL, EPL and Nations League tabs
 
-- UCL: Champions League. Nations League: UEFA Nations League, CONCACAF Nations League, and the
+- UCL: Champions League. EPL: Premier League. Nations League: UEFA Nations League, CONCACAF Nations League, and the
   Africa Cup of Nations with its qualifiers (picker at the top of the tab).
 - All from ESPN's public feed (no key; unofficial, so it can change). Each competition only
   counts its own matches, so national-team player stats never include club games.
@@ -31,7 +32,7 @@ Tap a team name to see its full schedule against the line.
   shots on target (three steps around his average), goals + assists (1+, 2+). Cards: each
   team's 3 most-booked players, with yellows and reds accumulated and how often they're booked.
 - `npm run data:soccer` pulls all four; `node scripts/fetch-soccer.mjs unl` pulls one
-  (ucl, unl, cnl or afcon).
+  (ucl, epl, unl, cnl or afcon).
 
 ## Line Movement
 
@@ -41,6 +42,12 @@ college from the last site update until you tap Refresh (then live from CollegeF
 one API call, with ESPN as a backup), NFL live from ESPN. Games are sorted by how far the line
 moved, with the side that now has the better number, and key numbers (3, 7, 10) flagged.
 The live lines come from `app/api/lines/route.js`, which runs on Vercel.
+
+## How each tab gets its data
+
+Before every build, `scripts/copy-data.mjs` copies the newest data files into `public/data/`
+(not committed). Each tab downloads only its own file the first time it's opened, so the page
+stays light as the seasons fill up.
 
 ## How data gets to the site
 
