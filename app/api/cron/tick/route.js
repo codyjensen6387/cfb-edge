@@ -23,7 +23,7 @@ export async function GET(request) {
   if (q.get('status')) return Response.json((await store.get('jobs.json', { seed: false })) ?? {}, { headers: { 'Cache-Control': 'no-store' } });
   const logs = [];
   try {
-    const report = await tick({ store, log: (m) => logs.push(m) }, { only: q.get('job') || undefined });
+    const report = await tick({ store, log: (m) => logs.push(m) }, { only: q.get('job') || undefined, debug: Boolean(q.get('debug')) });
     return Response.json(report, { status: report.error ? 500 : 200, headers: { 'Cache-Control': 'no-store' } });
   } catch (e) {
     return Response.json({ error: e.message, logs }, { status: 500 });

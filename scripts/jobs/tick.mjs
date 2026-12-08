@@ -15,11 +15,13 @@ export const JOBS = [
 ];
 
 // only: a job key to run right now (e.g. "soccer:ucl"), "lineups" for lineups only, or nothing.
-export async function tick({ store, log = () => {} }, { only } = {}) {
+export async function tick({ store, log = () => {} }, { only, debug } = {}) {
   const ctx = { store, log };
   const report = { at: new Date().toISOString(), lineups: null, job: null, result: null, error: null };
   if (!only || only === 'lineups') {
-    try { report.lineups = await runLineups(ctx); } catch (e) { report.lineups = `failed: ${e.message}`; }
+    const dbg = debug ? [] : null;
+    try { report.lineups = await runLineups(ctx, { debug: dbg }); } catch (e) { report.lineups = `failed: ${e.message}`; }
+    if (dbg) report.debug = dbg;
   }
   if (only === 'lineups') return report;
 

@@ -119,7 +119,7 @@ export async function runSoccer({ store, log = () => {} }, key) {
 
 // Confirmed starting lineups for matches kicking off in the next 90 minutes (or that kicked off in
 // the last 20, in case a lineup came out late). A match with both XIs saved isn't checked again.
-export async function runLineups({ store, log = () => {} }, { before = 90 * MIN, after = 20 * MIN } = {}) {
+export async function runLineups({ store, log = () => {} }, { before = 90 * MIN, after = 20 * MIN, debug = null } = {}) {
   const espn = espnClient();
   const now = Date.now();
   const notes = [];
@@ -136,9 +136,21 @@ export async function runLineups({ store, log = () => {} }, { before = 90 * MIN,
     const saved = (await store.get(lkey, { seed: false })) ?? { games: {} };
     let changed = false;
     for (const g of soon) {
-      if (saved.games[g.id]?.confirmed) continue;
+      if (saved.games[g.id]?.confirmed && !debug) continue;
       try {
-        const lineup = lineupFromSummary(await espn.get(g.league || comp.leagues[0], '/summary', { event: g.id }));
+        const summary = await espn.get(g.league || comp.leagues[0], '/summary', { event: g.id });
+        const lineup = lineupFromSummary(summary);
+        if (debug) {
+          debug.push({
+            match: `${g.away} at ${g.home}`, id: g.id, league: g.league || comp.leagues[0], keys: Object.keys(summary || {}),
+            rosters: (summary?.rosters || []).map((r) => ({
+              keys: Object.keys(r), team: r.team?.displayName, formation: r.formation ?? null,
+              players: (r.roster || []).length, starters: (r.roster || []).filter((p) => p.starter === true).length,
+              sample: (r.roster || [])[0] ? Object.keys(r.roster[0]) : null,
+            })),
+            parsed: { confirmed: lineup.confirmed, teams: Object.fromEntries(Object.entries(lineup.teams).map(([k, v]) => [k, v.starters.length])) },
+          });
+        }
         saved.games[g.id] = { ...lineup, checkedAt: new Date(now).toISOString() };
         changed = true;
         notes.push(`${g.away} at ${g.home}: ${lineup.confirmed ? 'lineups confirmed' : 'not out yet'}`);
