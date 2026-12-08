@@ -43,7 +43,7 @@ function espnClient() {
       c.calls++;
       const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (personal betting research site)', Accept: 'application/json' }, cache: 'no-store' });
       if (res.ok) return res.json();
-      if (attempt === 3) throw new Error(`ESPN ${league}${route} returned ${res.status}`);
+      if (attempt === 3 || (res.status >= 400 && res.status < 500 && res.status !== 429)) throw new Error(`ESPN ${league}${route} returned ${res.status}`);
       await sleep(1500 * attempt);
     }
   };
@@ -127,16 +127,22 @@ export async function runLineups({ store, log = () => {} }, { before = 90 * MIN,
     // Today's schedule straight from ESPN's scoreboard (yesterday to tomorrow, so no time zone
     // edge drops a match), falling back to the saved schedule if ESPN doesn't answer.
     let games = [], source = 'espn';
-    const range = `${ymd(new Date(now - DAY))}-${ymd(new Date(now + DAY))}`;
+    // One day per call (the same request the data job uses), yesterday to tomorrow in UTC.
+    const dayList = [now - DAY, now, now + DAY].map((t) => ymd(new Date(t)));
     for (const lg of comp.leagues) {
-      try {
-        const board = await espn.get(lg, '/scoreboard', { dates: range, limit: 100 });
+      const boards = await Promise.all(dayList.map((d) => espn.get(lg, '/scoreboard', { dates: d, limit: 100 }).catch((err) => {
+        source = `saved (ESPN scoreboard failed: ${err.message})`;
+        return null;
+      })));
+      for (const board of boards.filter(Boolean)) {
         for (const e of (pick(board, 'events') || []).map(normalizeEvent)) {
           if (e.id && e.home.name && e.away.name) games.push({ id: e.id, league: lg, start: e.start, completed: e.completed, home: e.home.name, away: e.away.name });
         }
-      } catch (err) { source = `saved (ESPN scoreboard failed: ${err.message})`; }
+      }
     }
-    if (!games.length && source !== 'espn') games = (await store.get(`${comp.key}.json`))?.games || [];
+    games = [...new Map(games.map((g) => [g.id, g])).values()];
+    if (source !== 'espn' && games.length) source = 'espn (some days failed)';
+    if (!games.length && source.startsWith('saved')) games = (await store.get(`${comp.key}.json`))?.games || [];
     const soon = games.filter((g) => {
       if (g.completed || !g.start) return false;
       const t = Date.parse(g.start);
