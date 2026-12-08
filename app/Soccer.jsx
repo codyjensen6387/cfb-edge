@@ -329,8 +329,8 @@ function LineupNote({ games, lineups }) {
   const open = games.filter((g) => !g.completed);
   if (!open.length) return null;
   const done = open.filter((g) => lineups?.games?.[g.id]?.confirmed).length;
-  const at = lineups?.updatedAt
-    ? new Date(lineups.updatedAt).toLocaleString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' })
+  const at = (lineups?.checkedAt || lineups?.updatedAt)
+    ? new Date(lineups.checkedAt || lineups.updatedAt).toLocaleString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' })
     : null;
   return (
     <p className="muted lu-note">

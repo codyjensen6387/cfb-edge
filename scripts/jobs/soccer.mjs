@@ -119,11 +119,12 @@ export async function runSoccer({ store, log = () => {} }, key) {
 
 // Confirmed starting lineups for matches kicking off in the next 90 minutes (or that kicked off in
 // the last 45, in case a lineup came out late). A match with both XIs saved isn't checked again.
-export async function runLineups({ store, log = () => {} }, { before = 90 * MIN, after = 45 * MIN, debug = null } = {}) {
+export async function runLineups({ store, log = () => {} }, { before = 90 * MIN, after = 45 * MIN, debug = null, only = null } = {}) {
   const espn = espnClient();
   const now = Date.now();
   const notes = [];
   for (const comp of COMPETITIONS) {
+    if (only && comp.key !== only) continue;
     // Today's schedule straight from ESPN's scoreboard (yesterday to tomorrow, so no time zone
     // edge drops a match), falling back to the saved schedule if ESPN doesn't answer.
     let games = [], source = 'espn';
