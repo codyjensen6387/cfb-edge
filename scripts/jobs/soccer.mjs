@@ -118,19 +118,31 @@ export async function runSoccer({ store, log = () => {} }, key) {
 }
 
 // Confirmed starting lineups for matches kicking off in the next 90 minutes (or that kicked off in
-// the last 20, in case a lineup came out late). A match with both XIs saved isn't checked again.
-export async function runLineups({ store, log = () => {} }, { before = 90 * MIN, after = 20 * MIN, debug = null } = {}) {
+// the last 45, in case a lineup came out late). A match with both XIs saved isn't checked again.
+export async function runLineups({ store, log = () => {} }, { before = 90 * MIN, after = 45 * MIN, debug = null } = {}) {
   const espn = espnClient();
   const now = Date.now();
   const notes = [];
   for (const comp of COMPETITIONS) {
-    const data = await store.get(`${comp.key}.json`, { seed: false });
-    if (!data?.games) continue;
-    const soon = data.games.filter((g) => {
+    // Today's schedule straight from ESPN's scoreboard (yesterday to tomorrow, so no time zone
+    // edge drops a match), falling back to the saved schedule if ESPN doesn't answer.
+    let games = [], source = 'espn';
+    const range = `${ymd(new Date(now - DAY))}-${ymd(new Date(now + DAY))}`;
+    for (const lg of comp.leagues) {
+      try {
+        const board = await espn.get(lg, '/scoreboard', { dates: range, limit: 100 });
+        for (const e of (pick(board, 'events') || []).map(normalizeEvent)) {
+          if (e.id && e.home.name && e.away.name) games.push({ id: e.id, league: lg, start: e.start, completed: e.completed, home: e.home.name, away: e.away.name });
+        }
+      } catch (err) { source = `saved (ESPN scoreboard failed: ${err.message})`; }
+    }
+    if (!games.length && source !== 'espn') games = (await store.get(`${comp.key}.json`))?.games || [];
+    const soon = games.filter((g) => {
       if (g.completed || !g.start) return false;
       const t = Date.parse(g.start);
       return t - now <= before && now - t <= after;
     });
+    if (debug) debug.push({ comp: comp.key, source, games: games.length, soon: soon.map((g) => `${g.away} at ${g.home} ${g.start}`) });
     if (!soon.length) continue;
     const lkey = `${comp.key}-lineups.json`;
     const saved = (await store.get(lkey, { seed: false })) ?? { games: {} };
