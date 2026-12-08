@@ -326,3 +326,11 @@ button.team:hover .name { text-decoration: underline; text-decoration-thickness:
 .hist-more { font-size: 0.85rem; }
 .confactions { flex-wrap: wrap; }
 .confactions button { white-space: nowrap; }
+
+/* Confirmed lineups on top props */
+.tag.lu { margin-left: 0; }
+.tag.lu-xi { background: var(--good); color: #000; }
+.tag.lu-bench { background: var(--raised); color: var(--hot); }
+.tag.lu-out { background: var(--raised); color: var(--muted); text-decoration: line-through; }
+.tp-row.dim .pname, .tp-row.dim .tp-line { opacity: 0.55; }
+.lu-note { font-size: 0.88rem; margin: -6px 0 14px; }

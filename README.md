@@ -43,41 +43,34 @@ one API call, with ESPN as a backup), NFL live from ESPN. Games are sorted by ho
 moved, with the side that now has the better number, and key numbers (3, 7, 10) flagged.
 The live lines come from `app/api/lines/route.js`, which runs on Vercel.
 
-## How each tab gets its data
-
-Before every build, `scripts/copy-data.mjs` copies the newest data files into `public/data/`
-(not committed). Each tab downloads only its own file the first time it's opened, so the page
-stays light as the seasons fill up.
-
 ## How data gets to the site
 
-A GitHub Action (`.github/workflows/update-data.yml`) runs twice a day, pulls the season
-from CollegeFootballData.com, and saves it to `data/season.json`. Vercel rebuilds the site
-from that file. Finished weeks are saved once, so each run uses only a few API calls.
+Data lives in **Neon** (Postgres, added from Vercel's Storage tab), the same setup as the One &
+Done league. **To set it up, follow [SETUP.md](SETUP.md).**
 
-The Action needs your key as a repository secret named `CFBD_API_KEY`
-(Settings → Secrets and variables → Actions).
+- `/api/cron/tick` is the updater. cron-job.org calls it every 15 minutes with `?key=CRON_SECRET`.
+  Each run checks confirmed soccer lineups for matches starting soon, then runs at most one data
+  job that's due (football every 12 hours, basketball and each soccer competition every 6).
+  Add `&job=soccer:ucl` (etc.) to refresh one thing now, or `&status=1` to see the last runs.
+- Each tab loads its data from `/api/data/<name>` (cached for 2 minutes). Soccer tabs get their
+  confirmed lineups merged in, and an open page re-checks lineups every 5 minutes near kickoff.
+- The jobs live in `scripts/jobs/`; storage is `scripts/lib/store.mjs`. Any document missing from
+  Neon is copied once from the last snapshot committed in `data/`.
+- If the database isn't reachable, the site falls back to that snapshot (built into `public/data/`).
 
-To run it right away instead of waiting: Actions tab → Update data → Run workflow.
+## Confirmed lineups (soccer)
 
-## Previewing in a codespace
+ESPN's match report lists each side's starting XI once it's announced, usually about an hour
+before kickoff. On Top props for the day, starters get a **Starting** tag with their position,
+and players on the bench or left out of the squad are tagged and drop to the bottom of each list.
 
-```bash
-git pull
-npm run data
-npm run dev
-```
+## Making changes
 
-`npm run data` uses the key in `.env.local` and saves to `data/local/`, which is never
-committed, so it can't conflict with the Action's data.
+Ask Claude: it pushes to GitHub and Vercel updates the site by itself in about a minute.
+Data updates no longer commit to the repo, so there's nothing to pull first.
 
-## Publishing changes
-
-The Action also commits to this repo, so pull before pushing:
-
-```bash
-git add . && git commit -m "Describe the change" && git pull --rebase && git push
-```
+To run it on your own computer: `npm install`, then `npm run dev`. `npm run data` saves to
+`data/local/` (or to Neon, if `DATABASE_URL` is in `.env.local`).
 
 ## How the numbers work
 

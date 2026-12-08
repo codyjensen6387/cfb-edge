@@ -100,6 +100,30 @@ export function trimSummary(summary) {
   }).filter((r) => r.teamId && r.players.length);
 }
 
+// Starting lineups from a match report: { confirmed, teams: { teamName: { formation, starters, bench } } }.
+// Before kickoff ESPN lists a side's players only once its XI is announced; confirmed means both
+// sides have 11 starters.
+export function lineupFromSummary(summary) {
+  const teams = {};
+  for (const r of pick(summary, 'rosters') || []) {
+    const t = pick(r, 'team') || {};
+    const name = pick(t, 'displayName', 'shortDisplayName', 'name');
+    if (!name) continue;
+    const starters = [], bench = [];
+    for (const p of pick(r, 'roster') || []) {
+      const a = pick(p, 'athlete') || {};
+      const pname = pick(a, 'displayName', 'fullName', 'shortName');
+      if (!pname) continue;
+      const pos = pick(pick(p, 'position') || {}, 'abbreviation') || null;
+      const row = { id: String(pick(a, 'id') ?? pname), name: pname, pos };
+      (pick(p, 'starter') === true ? starters : bench).push(row);
+    }
+    if (starters.length || bench.length) teams[name] = { formation: pick(r, 'formation') || null, starters, bench };
+  }
+  const sides = Object.values(teams);
+  return { confirmed: sides.length >= 2 && sides.every((s) => s.starters.length >= 11), teams };
+}
+
 export function buildSoccer(state) {
   const events = Object.values(state.events)
     .filter((e) => e.home.name && e.away.name && e.start)
@@ -155,7 +179,7 @@ export function buildSoccer(state) {
   }
 
   const games = events.map((e) => ({
-    id: e.id, start: e.start, date: dayKey(e.start, false), completed: e.completed, neutral: e.neutral,
+    id: e.id, league: e.league || null, start: e.start, date: dayKey(e.start, false), completed: e.completed, neutral: e.neutral,
     home: e.home.name, away: e.away.name, homeScore: e.homeScore, awayScore: e.awayScore,
   }));
 
@@ -172,7 +196,7 @@ export function buildSoccer(state) {
       if (!teamName) continue;
       const roster = (byTeam[teamName] ||= {});
       for (const [id, name, goals, ast, shots, sot, started, yellows = 0, reds = 0] of players) {
-        (roster[id] ||= { n: name, g: [] }).g.push([date, goals, ast, shots, sot, started, yellows, reds]);
+        (roster[id] ||= { id, n: name, g: [] }).g.push([date, goals, ast, shots, sot, started, yellows, reds]);
       }
     }
   }

@@ -48,7 +48,7 @@ export default function Nations() {
         <main className="wrap">
           <h1 className="title">{current.label}</h1>
           <p className="notice">
-            No {current.label} data yet. On GitHub, open the Actions tab, choose Update data, and tap Run workflow.
+            No {current.label} data yet. It fills in on the next data update.
           </p>
         </main>
       )}

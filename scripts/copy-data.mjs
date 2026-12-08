@@ -6,6 +6,7 @@ import path from 'node:path';
 
 const ROOT = process.cwd();
 const FILES = ['season', 'cbb', 'ucl', 'epl', 'unl', 'cnl', 'afcon'];
+// The site's built-in snapshot, used only when the database isn't reachable.
 const outDir = path.join(ROOT, 'public', 'data');
 fs.mkdirSync(outDir, { recursive: true });
 

@@ -5,7 +5,7 @@ import {
   TZ, StatRow, Ranked, TeamName, Rungs, MIN_PLAYER_GAMES, benchScore, TopList, useRememberedSet, MultiSelect,
   StartedSection, IncludeStarted, tagStarted,
 } from './Board';
-import { soccerProps, cardProps } from '@/lib/soccer-props';
+import { soccerProps, cardProps, lineupBadge } from '@/lib/soccer-props';
 
 // ---------- Dates and kickoff windows (Central time) ----------
 
@@ -266,29 +266,34 @@ function TeamView({ name, teams, games, players, th, total, onOpen, onClose, com
 
 // ---------- Top props for the day ----------
 
-function TopProps({ games, teams, players, th, onOpen, comp, startedCount }) {
+function TopProps({ games, teams, players, th, onOpen, comp, startedCount, lineups }) {
   const pools = useMemo(() => {
     const out = { goals: [], shots: [], sot: [], ga: [], cards: [] };
     for (const g of games) {
+      const lu = lineups?.games?.[g.id];
       for (const [team, opp, isHome] of [[g.away, g.home, false], [g.home, g.away, true]]) {
         const who = { team, opp, at: g.neutral || isHome ? 'vs' : '@', when: g.startedTag || kickoff(g, false), started: Boolean(g.startedTag) };
+        const side = lu?.teams?.[team];
         for (const p of soccerProps(players[team])) {
-          for (const k of ['goals', 'shots', 'sot', 'ga']) out[k].push({ ...who, name: p.name, n: p.n, avg: p[k].avg, rungs: p[k].rungs });
+          const badge = lineupBadge(side, p);
+          for (const k of ['goals', 'shots', 'sot', 'ga']) out[k].push({ ...who, badge, name: p.name, n: p.n, avg: p[k].avg, rungs: p[k].rungs });
         }
         for (const p of cardProps(players[team])) {
           out.cards.push({
-            ...who, name: p.name, n: p.n, avg: p.avg, rungs: p.rungs, rungLabel: () => 'Booked',
+            ...who, badge: lineupBadge(side, p), name: p.name, n: p.n, avg: p.avg, rungs: p.rungs, rungLabel: () => 'Booked',
             extra: `${p.yellows} yellow${p.reds ? `, ${p.reds} red` : ''}`,
           });
         }
       }
     }
     return out;
-  }, [games, players]);
+  }, [games, players, lineups]);
 
+  // Players confirmed out of the XI (bench or not in the squad) drop below everyone else.
   const sorted = useMemo(() => {
     const byBench = (list) => list.filter((r) => r.n >= MIN_PLAYER_GAMES).map((r) => ({ ...r, s: benchScore(r, th) }))
-      .sort((a, b) => b.s.cleared - a.s.cleared || b.s.total - a.s.total || b.avg - a.avg);
+      .sort((a, b) => Number(Boolean(a.badge?.dim)) - Number(Boolean(b.badge?.dim))
+        || b.s.cleared - a.s.cleared || b.s.total - a.s.total || b.avg - a.avg);
     return Object.fromEntries(Object.entries(pools).map(([k, v]) => [k, byBench(v)]));
   }, [pools, th]);
 
@@ -307,6 +312,7 @@ function TopProps({ games, teams, players, th, onOpen, comp, startedCount }) {
         highlight % or better (green), then by overall hit rate. Cards lists each team’s 3 most-booked players.
         {comp} matches only; players need {MIN_PLAYER_GAMES}+ appearances.
       </p>
+      <LineupNote games={games} lineups={lineups} />
       <div className="tp-grid">
         <TopList title="Goals" list={sorted.goals} unit="goals/match" th={th} onOpen={onOpen} />
         <TopList title="Shots" list={sorted.shots} unit="shots/match" th={th} onOpen={onOpen} />
@@ -318,10 +324,47 @@ function TopProps({ games, teams, players, th, onOpen, comp, startedCount }) {
   );
 }
 
+// How many of the shown matches have confirmed lineups (they're posted about an hour before kickoff).
+function LineupNote({ games, lineups }) {
+  const open = games.filter((g) => !g.completed);
+  if (!open.length) return null;
+  const done = open.filter((g) => lineups?.games?.[g.id]?.confirmed).length;
+  const at = lineups?.updatedAt
+    ? new Date(lineups.updatedAt).toLocaleString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' })
+    : null;
+  return (
+    <p className="muted lu-note">
+      Confirmed lineups: {done} of {open.length} match{open.length === 1 ? '' : 'es'}.
+      {done ? ' Starters are tagged; bench and left-out players drop to the bottom.' : ' Lineups usually come out about an hour before kickoff and are checked every 15 minutes.'}
+      {at ? ` Last checked ${at} CT.` : ''}
+    </p>
+  );
+}
+
+// Re-checks lineups every 5 minutes while matches on the board kick off within the next 2 hours.
+function useLiveLineups(compKey, initial, games) {
+  const [lineups, setLineups] = useState(initial || null);
+  useEffect(() => { setLineups(initial || null); }, [initial]);
+  const soon = games.some((g) => !g.completed && g.start && Math.abs(Date.parse(g.start) - Date.now()) < 2 * 3600 * 1000);
+  useEffect(() => {
+    if (!compKey || !soon) return undefined;
+    let alive = true;
+    const load = () => fetch(`/api/lineups/${compKey}`, { cache: 'no-cache' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (alive && d?.games) setLineups(d); })
+      .catch(() => {});
+    load();
+    const id = setInterval(load, 5 * 60 * 1000);
+    return () => { alive = false; clearInterval(id); };
+  }, [compKey, soon]);
+  return lineups;
+}
+
 // ---------- Page ----------
 
 export default function Soccer({ data, title, slotMode = 'ucl', storageKey = 'ucledge' }) {
   const { teams, games, players, season, updatedAt } = data;
+  const lineups = useLiveLineups(data.key, data.lineups, games);
   const comp = title || data.name || 'Champions League';
   const SLOTS = SLOT_SETS[slotMode] || SLOT_SETS.day;
   const dates = useMemo(() => [...new Set(games.map((g) => g.date))].sort(), [games]);
@@ -441,7 +484,7 @@ export default function Soccer({ data, title, slotMode = 'ucl', storageKey = 'uc
           {dates.length === 0 ? (
             <p className="notice">No {comp} matches posted yet.</p>
           ) : view === 'props' ? (
-            <TopProps games={propGames} teams={teams} players={players} th={th} onOpen={openTeam} comp={comp} startedCount={propStartedCount} />
+            <TopProps games={propGames} teams={teams} players={players} th={th} onOpen={openTeam} comp={comp} startedCount={propStartedCount} lineups={lineups} />
           ) : dayGames.length === 0 ? (
             <p className="notice">No matches for that team on this day.</p>
           ) : (
@@ -454,7 +497,7 @@ export default function Soccer({ data, title, slotMode = 'ucl', storageKey = 'uc
       )}
 
       <footer className="foot">
-        Data from ESPN’s public scoreboard and match reports (unofficial; it can change without notice).
+        Data from ESPN’s public scoreboard and match reports, including confirmed lineups (unofficial; it can change without notice).
         Rankings are among this season’s {comp} teams. A player’s matches are the ones he started or came on in.
       </footer>
     </main>

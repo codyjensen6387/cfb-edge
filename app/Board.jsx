@@ -429,11 +429,12 @@ export function TopList({ title, list, unit, th, onOpen, isTd }) {
       {list.length === 0 ? <p className="muted">No players yet.</p> : null}
       <ol className="tp-list">
         {shown.map((r, i) => (
-          <li className="tp-row" key={`${r.team}-${r.name}`}>
+          <li className={`tp-row ${r.badge?.dim ? 'dim' : ''}`} key={`${r.team}-${r.name}`}>
             <span className="tp-rank">{i + 1}</span>
             <div className="tp-main">
               <div className="tp-who">
                 <span className="pname">{r.name}</span>
+                {r.badge ? <span className={`tag lu lu-${r.badge.kind}`} title={r.badge.title}>{r.badge.text}</span> : null}
                 <span className="muted">
                   <button type="button" className="linkish" onClick={() => onOpen(r.team)}>{r.team}</button> {r.at} {r.opp}
                 </span>
