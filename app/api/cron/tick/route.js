@@ -1,5 +1,5 @@
 // The updater. cron-job.org calls /api/cron/tick?key=CRON_SECRET every 15 minutes (see SETUP.md).
-// Add &job=soccer:ucl (or football, basketball, soccer:epl, soccer:unl, soccer:cnl, soccer:afcon,
+// Add &job=soccer:ucl (or football, basketball, basketball:lines, soccer:epl, soccer:unl, soccer:cnl, soccer:afcon,
 // lineups) to refresh one thing right now. /api/cron/tick?key=...&status=1 shows the last runs.
 import { neonStore } from '@/scripts/lib/store.mjs';
 import { tick } from '@/scripts/jobs/tick.mjs';

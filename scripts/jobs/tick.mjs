@@ -1,16 +1,19 @@
 // One run of the updater, called every 15 minutes by cron-job.org (see SETUP.md):
 // 1. Confirmed soccer lineups for matches kicking off soon (cheap; usually no calls at all).
 // 2. At most one data job that's due, so each run stays well inside Vercel's time limit.
-//    Seven jobs at 15-minute ticks means everything is refreshed within about two hours of being due.
+//    Eight jobs at 15-minute ticks means everything is refreshed within about two hours of being due.
 
 import { runFootball } from './football.mjs';
 import { runBasketball } from './basketball.mjs';
+import { runBasketballLines } from './basketball-lines.mjs';
 import { COMPETITIONS, runSoccer, runLineups } from './soccer.mjs';
 
 const HOUR = 3600 * 1000;
 export const JOBS = [
   { key: 'football', every: 12 * HOUR, run: (ctx) => runFootball(ctx) },
   { key: 'basketball', every: 6 * HOUR, run: (ctx) => runBasketball(ctx) },
+  // Free ESPN lines for games CollegeBasketballData hasn't given a line (yet).
+  { key: 'basketball:lines', every: 1 * HOUR, run: (ctx) => runBasketballLines(ctx) },
   ...COMPETITIONS.map((c) => ({ key: `soccer:${c.key}`, every: 6 * HOUR, run: (ctx) => runSoccer(ctx, c.key) })),
 ];
 

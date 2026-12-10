@@ -36,6 +36,8 @@ export async function runBasketball({ store, log = () => {} }) {
       const res = await fetch(url, { headers: { Authorization: `Bearer ${process.env.CFBD_API_KEY}`, Accept: 'application/json' }, cache: 'no-store' });
       if (res.ok) return res.json();
       if (res.status === 401 || res.status === 403) throw new Error(`The basketball API rejected the key (${res.status}). Check CFBD_API_KEY.`);
+      // 429 = the key's monthly call limit is used up; retrying only wastes time.
+      if (res.status === 429) throw new Error(`The CFBD/CBBD API key is answering 429 (too many calls, usually the 1,000-a-month limit, which resets on the 1st).`);
       if (attempt === 3) throw new Error(`${route} returned ${res.status}: ${(await res.text()).slice(0, 200)}`);
       await sleep(2000 * attempt);
     }
