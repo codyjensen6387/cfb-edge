@@ -2,6 +2,7 @@
 import { neonStore } from '@/scripts/lib/store.mjs';
 
 export const dynamic = 'force-dynamic';
+export const fetchCache = 'force-no-store';
 const NAMES = new Set(['season', 'cbb', 'ucl', 'epl', 'unl', 'cnl', 'afcon']);
 const SOCCER = new Set(['ucl', 'epl', 'unl', 'cnl', 'afcon']);
 

@@ -5,6 +5,7 @@ import { neonStore } from '@/scripts/lib/store.mjs';
 import { tick } from '@/scripts/jobs/tick.mjs';
 
 export const dynamic = 'force-dynamic';
+export const fetchCache = 'force-no-store';
 export const maxDuration = 300;
 
 function authorized(request) {

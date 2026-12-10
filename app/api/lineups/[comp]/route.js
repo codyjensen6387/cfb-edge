@@ -6,6 +6,7 @@ import { neonStore } from '@/scripts/lib/store.mjs';
 import { runLineups } from '@/scripts/jobs/soccer.mjs';
 
 export const dynamic = 'force-dynamic';
+export const fetchCache = 'force-no-store';
 export const maxDuration = 60;
 const COMPS = new Set(['ucl', 'epl', 'unl', 'cnl', 'afcon']);
 const STALE = 4 * 60 * 1000;

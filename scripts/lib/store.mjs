@@ -32,7 +32,9 @@ export function neonStore(url = process.env.DATABASE_URL) {
   const db = async () => {
     if (!sql) {
       const { neon } = await import('@neondatabase/serverless');
-      sql = neon(url);
+      // Next.js caches fetch() calls by default, and Neon's driver queries over fetch, so without
+      // this a route can keep getting the first answer it ever got (stale data, empty job status).
+      sql = neon(url, { fetchOptions: { cache: 'no-store' } });
     }
     ready ||= sql.query(`CREATE TABLE IF NOT EXISTS docs (
       key TEXT PRIMARY KEY,
