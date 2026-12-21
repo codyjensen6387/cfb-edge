@@ -10,6 +10,11 @@ export const fmtNum = (n) => (n === null || n === undefined ? '–' : n.toFixed(
 export const signed = (n) => (n === 0 ? 'PK' : n > 0 ? `+${n}` : `${n}`);
 
 // TBD games carry a placeholder clock time, so only their date (read in UTC) means anything.
+// Bowls and the playoff are stored as weeks 90 and 91 (see scripts/lib/build.mjs).
+const POST_WEEKS = { 90: 'Bowl games', 91: 'CFP playoff' };
+const weekName = (w) => POST_WEEKS[w] || `Week ${w}`;
+const weekShort = (g) => (g.post === 'cfp' ? 'CFP' : g.post === 'bowl' ? 'Bowl' : g.week);
+
 function kickoff(g, withTime = true) {
   if (!g.start) return 'TBD';
   const d = new Date(g.start);
@@ -267,6 +272,7 @@ function GameCard({ g, teams, players, th, minGames, rankedCount, includeFcs, on
 
   return (
     <article className={`game ${flags.length ? 'flagged' : ''}`}>
+      {g.name ? <p className={`bowlname ${g.post || ''}`}>{g.name}</p> : null}
       <header className="game-head">
         <TeamName team={A} fallback={g.away} onOpen={onOpen} />
         <span className="at">{g.neutral ? 'vs' : '@'}</span>
@@ -385,7 +391,7 @@ function TeamView({ name, teams, games, players, th, includeFcs, rankedCount, on
               const done = g.completed && res.pf !== null;
               return (
                 <tr key={g.id} className={done ? '' : 'upcoming'}>
-                  <td>{g.week}</td>
+                  <td title={g.name || undefined}>{weekShort(g)}</td>
                   <td className="opp">
                     <span className="muted">{g.neutral ? 'vs' : res.isHome ? 'vs' : '@'}</span>{' '}
                     {oppIsFbs ? <button type="button" className="linkish" onClick={() => onOpen(opp)}>{opp}</button> : opp}
@@ -738,7 +744,7 @@ export default function Board({ data }) {
           <label>
             <span>Week</span>
             <select value={week ?? ''} onChange={(e) => setWeek(Number(e.target.value))}>
-              {weeks.map((w) => <option key={w} value={w}>Week {w}{w === firstOpen ? ' (next up)' : ''}</option>)}
+              {weeks.map((w) => <option key={w} value={w}>{weekName(w)}{w === firstOpen ? ' (next up)' : ''}</option>)}
             </select>
           </label>
           {view === 'games' ? <label>
@@ -807,7 +813,7 @@ export default function Board({ data }) {
             <button type="button" role="tab" aria-selected={view === 'props'} className={view === 'props' ? 'on' : ''} onClick={() => setView('props')}>Top props this week</button>
           </div>
 
-          {weekIsDone && week !== null ? <p className="muted weeknote">Week {week} is final. Records and stats shown are current season totals.</p> : null}
+          {weekIsDone && week !== null ? <p className="muted weeknote">{weekName(week)}: all final. Records and stats shown are current season totals.</p> : null}
 
           {view === 'props' ? (
             <TopProps games={propGames} teams={teams} players={players} includeFcs={includeFcs} th={th} onOpen={openTeam} startedCount={propStartedCount} />
@@ -820,7 +826,7 @@ export default function Board({ data }) {
               {openGames.length ? (
                 <div className="games">{openGames.map(card)}</div>
               ) : (
-                <p className="notice">Every game shown for week {week} has kicked off. They’re below under Started or finished.</p>
+                <p className="notice">Every game shown for {POST_WEEKS[week] ? POST_WEEKS[week].toLowerCase() : `week ${week}`} has kicked off. They’re below under Started or finished.</p>
               )}
               <StartedSection items={startedGames} card={card} forceOpen={Boolean(q)} />
             </>

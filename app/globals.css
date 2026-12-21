@@ -216,6 +216,8 @@ button.team:hover .name { text-decoration: underline; text-decoration-thickness:
 .tp-when.started { color: var(--muted); margin: 0; padding: 0; border: 0; }
 
 /* Line source */
+.bowlname { margin: 0 0 8px; font-size: 0.78rem; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--muted); }
+.bowlname.cfp { color: var(--ink); }
 .src { margin: 4px 0 0; font-size: 0.78rem; color: var(--muted); }
 
 /* View tabs */

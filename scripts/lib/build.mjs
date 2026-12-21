@@ -26,6 +26,19 @@ export function normalizeGame(g) {
   };
 }
 
+// Bowl games and the College Football Playoff come from CFBD as seasonType=postseason, all
+// numbered week 1. The site shows them as two extra "weeks" after the regular season.
+export const BOWL_WEEK = 90;
+export const CFP_WEEK = 91;
+const isPlayoff = (notes) => /playoff|\bCFP\b|national championship/i.test(notes || '');
+
+export function normalizePostseasonGame(g) {
+  const base = normalizeGame(g);
+  const notes = String(pick(g, 'notes') || '').trim();
+  const cfp = isPlayoff(notes);
+  return { ...base, week: cfp ? CFP_WEEK : BOWL_WEEK, post: cfp ? 'cfp' : 'bowl', name: notes || null };
+}
+
 // Which number to use when sources disagree. Real sportsbooks first, by the number most of
 // them agree on (ties go to this order). CFBD's "consensus" entry and model sites are fallbacks,
 // since they can be averages like -0.25 that no book actually posts.

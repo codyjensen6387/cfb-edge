@@ -1,12 +1,14 @@
 // College football from CollegeFootballData.com -> season.json.
 // Finished weeks are saved once and reused, so each run only costs a few API calls.
 
-import { buildSeason, normalizeGame, trimTeamBox, trimPlayerBox, pick } from '../lib/build.mjs';
+import { buildSeason, normalizeGame, normalizePostseasonGame, trimTeamBox, trimPlayerBox, pick } from '../lib/build.mjs';
 import { sleep } from './env.mjs';
 
 const MAX_RETRIES_FOR_MISSING = 6;
 // Bump when the saved week format changes; older saved weeks get re-pulled once.
 const WEEK_FORMAT = 2; // 2 = adds receptions
+// Bowl season goes from mid-December past New Year's, so check for postseason games from this date.
+const POSTSEASON_FROM = (year) => `${year}-11-25`;
 
 function currentSeason() {
   if (process.env.CFB_SEASON) return Number(process.env.CFB_SEASON);
@@ -34,16 +36,27 @@ export async function runFootball({ store, log = () => {} }) {
 
   const year = currentSeason();
   const base = { year, seasonType: 'regular' };
-  const [fbsTeams, rawGames, rawLines] = await Promise.all([
+  const post = { year, seasonType: 'postseason' };
+  // Bowls and the playoff: two more calls per run, and only once bowl season is near.
+  const wantPost = new Date() >= new Date(POSTSEASON_FROM(year));
+  const [fbsTeams, rawGames, rawLines, rawPostGames, rawPostLines] = await Promise.all([
     api('/teams/fbs', { year }),
     api('/games', { ...base, classification: 'fbs' }),
     api('/lines', base),
+    wantPost ? api('/games', { ...post, classification: 'fbs' }) : [],
+    wantPost ? api('/lines', post) : [],
   ]);
 
   const fbs = new Set(fbsTeams.map((t) => pick(t, 'school')));
-  const games = rawGames.map(normalizeGame).filter((g) => fbs.has(g.home) || fbs.has(g.away));
+  // Postseason games are only kept when both teams are FBS (the FCS playoff is left out).
+  const postRows = rawPostGames.filter((g) => fbs.has(pick(g, 'homeTeam', 'home_team')) && fbs.has(pick(g, 'awayTeam', 'away_team')));
+  const postGames = postRows.map(normalizePostseasonGame);
+  const games = [
+    ...rawGames.map(normalizeGame).filter((g) => fbs.has(g.home) || fbs.has(g.away)),
+    ...postGames,
+  ];
 
-  const playedWeeks = [...new Set(games.filter((g) => g.completed).map((g) => g.week))].sort((a, b) => a - b);
+  const playedWeeks = [...new Set(games.filter((g) => g.completed && !g.post).map((g) => g.week))].sort((a, b) => a - b);
   const weeks = [];
   for (const week of playedWeeks) {
     const key = `weeks/${year}/week-${week}.json`;
@@ -68,12 +81,37 @@ export async function runFootball({ store, log = () => {} }) {
     weeks.push(saved);
   }
 
-  const season = buildSeason({ year, fbsTeams, games, rawLines, weeks });
+  // Postseason box scores. CFBD files every postseason game under week 1 (sometimes 2+ for the
+  // title game), so the saved copy is pulled again whenever a game it hasn't seen yet has finished.
+  const postWeeks = [...new Set(postRows.filter((g) => pick(g, 'completed')).map((g) => pick(g, 'week')))].sort((a, b) => a - b);
+  for (const week of postWeeks) {
+    const key = `weeks/${year}/post-${week}.json`;
+    let saved = await store.get(key);
+    const completed = postRows.filter((g) => pick(g, 'week') === week && pick(g, 'completed')).map((g) => pick(g, 'id'));
+    const have = new Set((saved?.players || []).map((x) => x.id));
+    const missing = completed.filter((id) => !have.has(id));
+    const seen = new Set(saved?.seen || []);
+    const unseen = completed.filter((id) => !seen.has(id));
+    const outdated = saved && saved.v !== WEEK_FORMAT;
+    if (!saved || outdated || unseen.length || (missing.length && (saved.tries ?? 0) < MAX_RETRIES_FOR_MISSING)) {
+      const params = { ...post, week, classification: 'fbs' };
+      const [teamBox, playerBox] = await Promise.all([api('/games/teams', params), api('/games/players', params)]);
+      const prevTries = outdated || unseen.length ? 0 : saved?.tries ?? 0;
+      saved = { v: WEEK_FORMAT, post: true, week, seen: completed, fetchedAt: new Date().toISOString(), teams: trimTeamBox(teamBox), players: trimPlayerBox(playerBox) };
+      const stillMissing = completed.filter((id) => !saved.players.some((x) => x.id === id));
+      saved.tries = stillMissing.length ? prevTries + 1 : 0;
+      await store.put(key, saved);
+      log(`Postseason: saved box scores for ${saved.players.length} games`);
+    }
+    weeks.push(saved);
+  }
+
+  const season = buildSeason({ year, fbsTeams, games, rawLines: [...rawLines, ...rawPostLines], weeks });
   season.updatedAt = new Date().toISOString();
   await store.put('season.json', season);
 
   const upcoming = season.games.filter((g) => !g.completed).length;
-  const msg = `Football ${year}: ${season.games.length} games (${upcoming} upcoming). API calls: ${calls}.`;
+  const msg = `Football ${year}: ${season.games.length} games (${upcoming} upcoming, ${postGames.length} bowl/playoff). API calls: ${calls}.`;
   log(msg);
   return msg;
 }
